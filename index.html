@@ -1,0 +1,297 @@
+<!-- ver2 -->
+<!DOCTYPE html>
+<!--
+  FÁJLNÉV: index_ver2.html  (GitHubra feltöltés előtt a "_ver2" törlendő -> index.html)
+  ver2 (2026-12-23): a behozatali grafikonon "Egyéb vagy ismeretlen" mód is látszik.
+  ver1 (2026-12-23): első változat.
+
+  MIRE VALÓ?
+    Magyar és EU kőolaj-adatok: készletek, csővezetékek, tenger/folyó/vasút.
+    Telefonra igazítva, "Asztali nézet" gombbal széles nézetre váltható.
+    Három nyelv: HU, EN, DE (?lang=en is használható).
+  HONNAN VAN AZ ADAT?
+    Az adat.json fájlból, amelyet a privát repóban a koolaj.R ír.
+  HOL MIT TALÁLSZ A KÓDBAN?
+    <style>          színek, telefonos elrendezés
+    const L          minden felirat [magyar, angol, német]
+    panelek()        melyik lapon milyen grafikon van
+    rajzol()         doboz a frissességről + grafikonok
+    savPlugin        narancs sáv a szokatlan időszakokon
+    fogalmak()       a Fogalmak és források lap
+  MIT HOL MÓDOSÍTS?
+    Feliratot az L táblában, mindhárom nyelvnél.
+  KELL HOZZÁ: internet (Chart.js a cdn.jsdelivr.net-ről).
+-->
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta id="vp" name="viewport" content="width=device-width,initial-scale=1">
+<title>Kőolaj-figyelő – Magyarország és EU</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8/hammer.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
+<style>
+:root{--paper:#f6f2e7;--ink:#17211e;--muted:#66716d;--line:#d8d3c4;--teal:#0d6a5a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:12px 10px 40px}
+header{border-bottom:2px solid var(--ink);padding-bottom:10px}
+.eyebrow{font-size:.8rem;font-weight:800;text-transform:uppercase;letter-spacing:.14em;color:var(--teal)}
+h1{font-size:2rem;margin:4px 0}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tools{position:sticky;top:0;z-index:5;background:var(--paper);padding:6px 0}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);padding:10px 14px;border-radius:999px;cursor:pointer;font:inherit;font-weight:700}
+.btn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.region .btn{flex:1;font-size:1.1rem}
+.box,.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px}
+.box small,.muted{color:var(--muted)}
+.src{border-top:1px solid var(--line);padding:6px 0}
+.ok{color:var(--teal);font-weight:700}
+.bad{color:#b0451e;font-weight:700}
+.chk{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 10px;display:flex;gap:6px;align-items:center}
+.chk input{width:18px;height:18px}
+.grid{display:grid;gap:12px;grid-template-columns:1fr}
+.desk .grid{grid-template-columns:1fr 1fr}
+.card{margin-top:0;min-width:0}
+.card h2{font-size:1.15rem;margin:0 0 4px}
+.chartbox{position:relative;height:300px}
+.info{background:#fdebd8;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:.9rem}
+input[type=month],input[type=number]{font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px}
+dt{font-weight:800;margin-top:8px}
+dd{margin:0}
+a{color:var(--teal)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow" id="eyebrow"></div>
+    <h1 id="title"></h1>
+    <div class="muted" id="latest"></div>
+    <div class="bar" id="langs"></div>
+  </header>
+  <div class="bar tools" id="tools"></div>
+  <div class="bar region" id="regions"></div>
+  <div class="bar" id="topics"></div>
+  <div class="box" id="fresh"></div>
+  <div id="controls"></div>
+  <div class="grid" id="panels" style="margin-top:12px"></div>
+</div>
+<script>
+const L={
+ eyebrow:["Kőolaj-figyelő","Oil watch","Öl-Monitor"],
+ title:["Kőolaj: Magyarország és EU","Oil: Hungary and EU","Öl: Ungarn und EU"],
+ latest:["Legutolsó adatlekérdezés","Last data query","Letzte Datenabfrage"],
+ HU:["Magyarország","Hungary","Ungarn"], EU:["Európai Unió","European Union","Europäische Union"],
+ keszlet:["Készletek","Stocks","Bestände"], cso:["Vezetékek","Pipelines","Pipelines"],
+ viz:["Tenger, folyó, vasút","Sea, river, rail","See, Fluss, Bahn"], fog:["Fogalmak és források","Terms and sources","Begriffe und Quellen"],
+ zoomOn:["Grafikon-zoom: BE","Chart zoom: ON","Diagramm-Zoom: EIN"], zoomOff:["Grafikon-zoom: KI","Chart zoom: OFF","Diagramm-Zoom: AUS"],
+ desk:["Asztali nézet","Desktop view","Desktop-Ansicht"], mob:["Mobil nézet","Mobile view","Mobilansicht"],
+ freq:["A programot naponta egyszer futtatjuk (magyar idő szerint reggel 6–8 között), és kézzel bármikor elindítható. A források ennél ritkábban közölnek új adatot.",
+       "The program runs once a day (between 6 and 8 a.m. Hungarian time) and can be started by hand at any time. The sources publish less often than that.",
+       "Das Programm läuft einmal täglich (zwischen 6 und 8 Uhr ungarischer Zeit) und kann jederzeit von Hand gestartet werden. Die Quellen veröffentlichen seltener."],
+ publ:["közlés","published","Veröffentlichung"], last:["legfrissebb adat","latest data","neueste Daten"], q:["lekérdezve","queried","abgefragt"],
+ ok:["sikeres","OK","erfolgreich"], bad:["nem sikerült, a korábbi adat látszik","failed, earlier data shown","fehlgeschlagen, ältere Daten"],
+ never:["még nem futott","not run yet","noch nicht gelaufen"],
+ havi:["Havi","Monthly","Monatlich"], eves:["Éves","Annual","Jährlich"], y1:["1 év","1 year","1 Jahr"], y3:["3 év","3 years","3 Jahre"], y5:["5 év","5 years","5 Jahre"],
+ all:["Teljes","All","Alles"], cust:["Egyéni","Custom","Eigene"],
+ crude:["Nyers kőolaj","Crude oil","Rohöl"], gasoline:["Motorbenzin","Motor gasoline","Ottokraftstoff"], diesel:["Gépjármű-gázolaj","Road diesel","Dieselkraftstoff"],
+ kero:["Kerozin","Jet kerosene","Flugturbinenkraftstoff"], products:["Kőolajtermékek","Oil products","Ölprodukte"],
+ strat:["Stratégiai","Strategic","Strategisch"], comm:["Kereskedelmi","Commercial","Kommerziell"], total:["Összes","Total","Gesamt"],
+ totes:["Összes (Eurostat)","Total (Eurostat)","Gesamt (Eurostat)"], cse:["Központi készletező szervezetek","Central stockholding entities","Zentrale Bevorratungsstellen"],
+ egyeb:["Egyéb vagy ismeretlen","Other or unknown","Sonstige oder unbekannt"],
+ be:["Be","In","Ein"], ki:["Ki","Out","Aus"], tranzit:["Tranzit","Transit","Transit"],
+ tenger:["Tenger","Sea","See"], folyo:["Folyó","Inland waterway","Binnenschiff"], vasut:["Vasút","Rail","Bahn"], csom:["Vezeték","Pipeline","Pipeline"],
+ kt:["ezer tonna","thousand tonnes","Tausend Tonnen"], nodata:["Nincs adat erre a választásra.","No data for this selection.","Keine Daten für diese Auswahl."],
+ pipeA:["Csővezetékes szállítás, éves (Eurostat)","Pipeline transport, annual (Eurostat)","Pipelinetransport, jährlich (Eurostat)"],
+ pipeImp:["Behozatal EU-n kívülről vezetéken (Eurostat Comext)","Extra-EU imports by pipeline (Eurostat Comext)","Einfuhr von außerhalb der EU per Pipeline (Eurostat Comext)"],
+ modImp:["Behozatal EU-n kívülről tengeren, folyón, vasúton","Extra-EU imports by sea, inland waterway, rail","Einfuhr von außerhalb der EU per See, Binnenschiff, Bahn"],
+ iwwT:["Folyami szállítás, éves","Inland waterway transport, annual","Binnenschifffahrt, jährlich"],
+ railT:["Vasúti szállítás, összes forgalom (belföld és tranzit is), éves","Rail transport, all traffic (incl. domestic and transit), annual","Bahntransport, gesamter Verkehr (auch Inland und Transit), jährlich"],
+ na:["Nem elérhető","Not available","Nicht verfügbar"],
+ naCsoHU:["A Barátság és az Adria vezeték külön mért adata, valamint napi forgalom.","Separate measured data for the Druzhba and Adria pipelines, and daily flows.","Getrennte Messdaten für Druschba und Adria sowie Tageswerte."],
+ naCsoEU:["Az EU-n belüli vezetékes forgalom EU-összesítése (az Eurostat nem ad EU27 értéket).","An EU total for intra-EU pipeline flows (Eurostat gives no EU27 value).","Eine EU-Summe für den Pipelineverkehr innerhalb der EU (Eurostat liefert keinen EU27-Wert)."],
+ naViz:["EU-n belüli behozatal szállítási mód szerint; vasúti adat irány szerint; a nyers kőolaj vasúton külön.","Intra-EU imports by transport mode; rail data by direction; crude oil by rail on its own.","Innergemeinschaftliche Einfuhr nach Verkehrsträger; Bahndaten nach Richtung; Rohöl per Bahn separat."],
+ euNote:["A „központi készletező szervezetek” készlete nem a teljes stratégiai készlet: több országban az iparág tartja a kötelező készlet egy részét.",
+         "Central stockholding entities do not hold all emergency stocks: in several countries industry holds part of them.",
+         "Zentrale Bevorratungsstellen halten nicht alle Pflichtbestände: in mehreren Ländern hält die Industrie einen Teil."],
+ huNote:["Magyar adat az etalon: összes = MEKH, stratégiai = MSZKSZ, kereskedelmi = összes − stratégiai. Havi nézetben az összes az Eurostattól jön.",
+         "Hungarian figures are the reference: total = MEKH, strategic = MSZKSZ, commercial = total − strategic. In the monthly view the total is from Eurostat.",
+         "Ungarische Zahlen sind maßgeblich: gesamt = MEKH, strategisch = MSZKSZ, kommerziell = gesamt − strategisch. Monatlich stammt die Summe von Eurostat."],
+ codes:{elozetes:["előzetes: még nincs éves beszámoló","preliminary: no annual report yet","vorläufig: noch kein Jahresbericht"],
+        ket_forras:["a beszámoló és a havi oldal eltér (beszámoló / havi)","annual report and monthly page differ","Jahresbericht und Monatsseite weichen ab"],
+        strat_nagyobb:["stratégiai > összes, kereskedelmi nem számolható","strategic > total, commercial not computed","strategisch > gesamt, kommerziell nicht berechnet"],
+        ugras:["havi változás 25% felett (ezer t)","monthly change above 25% (kt)","Monatsänderung über 25 % (kt)"]}
+};
+let lang=["hu","en","de"].indexOf(new URLSearchParams(location.search).get("lang")||mem("lang")||"hu");
+if(lang<0) lang=0;
+let S={region:"HU",topic:"keszlet",gyak:"M",range:36,from:"",to:"",off:{},zoom:false,desk:false,font:100};
+let D=null, charts=[];
+function mem(k,v){try{if(v===undefined) return localStorage.getItem("olaj_"+k); localStorage.setItem("olaj_"+k,v)}catch(e){return null}}
+const t=k=>(L[k]||[k,k,k])[lang];
+const el=id=>document.getElementById(id);
+const nf=v=>v==null?"–":v.toLocaleString(["hu-HU","en-GB","de-DE"][lang],{maximumFractionDigits:1});
+const get=(r,th,m,p,g)=>(D&&D.sor[[r,th,m,p,g].join("|")])||{};
+function btn(box,label,on,fn){const b=document.createElement("button");b.className="btn"+(on?" on":"");b.textContent=label;b.onclick=fn;box.appendChild(b);return b}
+
+/* melyik lapon milyen grafikon van */
+function panelek(){
+  const r=S.region,g=S.gyak,out=[];
+  const ser=(label,color,data,type,stack)=>({label,color,data,type:type||"bar",stack});
+  if(S.topic==="keszlet"){
+    for(const p of ["crude","gasoline","diesel","kero"]){
+      const s=[];
+      if(r==="HU"){
+        s.push(ser(t("strat"),"#0d6a5a",get(r,"keszlet","strat",p,g),"bar","a"));
+        s.push(ser(t("comm"),"#d9932b",get(r,"keszlet","comm",p,g),"bar","a"));
+        const tot=g==="A"?Object.assign({},get(r,"keszlet","total_hist",p,"A"),get(r,"keszlet","total",p,"A")):get(r,"keszlet","total_es",p,"M");
+        s.push(ser(g==="A"?t("total"):t("totes"),"#17211e",tot,"line"));
+      }else{
+        const dec=o=>g==="M"?o:Object.fromEntries(Object.entries(o).filter(e=>e[0].endsWith("-12")).map(e=>[e[0].slice(0,4),e[1]]));
+        s.push(ser(t("total"),"#17211e",dec(get(r,"keszlet","total_es",p,"M")),"line"));
+        s.push(ser(t("cse"),"#0d6a5a",dec(get(r,"keszlet","cse",p,"M")),"bar"));
+      }
+      out.push({id:p,title:t(p),s,p});
+    }
+  }else{
+    for(const p of ["crude","products"]){
+      if(S.topic==="cso"){
+        if(r==="HU"&&g==="A") out.push({id:p+"a",p,title:t(p)+" – "+t("pipeA"),s:[["be","#0d6a5a"],["ki","#d9932b"],["tranzit","#7b6ea8"]].map(x=>ser(t(x[0]),x[1],get(r,"cso",x[0],p,"A")))});
+        out.push({id:p+"i",p,title:t(p)+" – "+t("pipeImp"),s:[ser(t("csom"),"#0d6a5a",get(r,"mod","cso",p,g))]});
+      }else{
+        out.push({id:p+"m",p,title:t(p)+" – "+t("modImp"),s:[["tenger","#1f6f9c"],["folyo","#0d6a5a"],["vasut","#d9932b"],["egyeb","#9a9a9a"]].map(x=>ser(t(x[0]),x[1],get(r,"mod",x[0],p,g),"bar","a"))});
+        if(g==="A"){
+          out.push({id:p+"w",p,title:t(p)+" – "+t("iwwT"),s:[["be","#0d6a5a"],["ki","#d9932b"],["tranzit","#7b6ea8"]].map(x=>ser(t(x[0]),x[1],get(r,"folyo",x[0],p,"A")))});
+          if(r==="HU"&&p==="products") out.push({id:"rail",p,title:t(p)+" – "+t("railT"),s:[ser(t("vasut"),"#d9932b",get(r,"vasut","osszes",p,"A"))]});
+        }
+      }
+    }
+  }
+  return out.filter(x=>!S.off[x.p]);
+}
+/* az időszak kivágása */
+function idok(series){
+  let x=[...new Set(series.flatMap(s=>Object.keys(s.data)))].sort();
+  if(!x.length) return x;
+  if(S.range==="cust"){const n=S.gyak==="M"?7:4;return x.filter(i=>(!S.from||i>=S.from.slice(0,n))&&(!S.to||i<=S.to.slice(0,n)))}
+  if(S.range==="all") return x;
+  return x.slice(-(S.gyak==="M"?S.range:S.range/12));
+}
+function jelzesek(p,x){
+  if(!D||S.topic!=="keszlet") return [];
+  const out=[];
+  for(const j of D.jelzesek||[]) if(j.regio===S.region&&j.termek===p&&j.gyak===S.gyak&&x.includes(j.ido))
+    out.push({a:j.ido,b:j.ido,text:L.codes[j.kod][lang]+(j.adat?": "+(lang===1?j.adat:j.adat.replace(/\./g,",")):"")});
+  for(const m of D.magyarazat||[]) if(m.regio===S.region&&m.tema===S.topic){
+    const hit=x.filter(i=>i>=m.tol.slice(0,i.length)&&i<=m.ig.slice(0,i.length)&&(S.gyak==="M"?m.tol.length>4:true));
+    if(hit.length) out.push({a:hit[0],b:hit[hit.length-1],text:m[["hu","en","de"][lang]]});
+  }
+  return out;
+}
+const savPlugin={id:"sav",beforeDatasetsDraw(c){const m=c.options.plugins.sav.m||[],x=c.scales.x,a=c.chartArea;
+  const half=(a.right-a.left)/Math.max(c.data.labels.length,1)/2;c.ctx.save();c.ctx.fillStyle="rgba(232,140,50,.18)";
+  for(const s of m){const i=c.data.labels.indexOf(s.a),k=c.data.labels.indexOf(s.b);const l=x.getPixelForValue(i)-half,r=x.getPixelForValue(k)+half;c.ctx.fillRect(l,a.top,r-l,a.bottom-a.top)}
+  c.ctx.restore()}};
+
+const FORR={mekh:["MEKH",["évente és havonta","yearly and monthly","jährlich und monatlich"],["keszlet"],["HU"]],
+  mszksz:["MSZKSZ",["havonta","monthly","monatlich"],["keszlet"],["HU"]],
+  es_keszlet:["Eurostat",["havonta","monthly","monatlich"],["keszlet"],["HU","EU"]],
+  es_cso:["Eurostat (pipe_go_ttkm)",["évente","yearly","jährlich"],["cso"],["HU"]],
+  es_vizvasut:["Eurostat (iww, rail)",["évente","yearly","jährlich"],["viz"],["HU","EU"]],
+  comext:["Eurostat Comext",["havonta","monthly","monatlich"],["cso","viz"],["HU","EU"]]};
+function utolso(id){
+  if(!D) return "–";
+  const m={mekh:["MEKH"],mszksz:["MSZKSZ"],es_keszlet:["Eurostat nrg"],es_cso:["pipe"],es_vizvasut:["iww","rail"],comext:["Comext"]}[id];
+  return (D.utolso&&D.utolso[S.region+"|"+id])||Object.entries(D.sor).filter(([k])=>{const a=k.split("|");return a[0]===S.region&&
+    ({mekh:a[2]==="total",mszksz:a[2]==="strat"&&a[4]==="M",es_keszlet:a[2]==="total_es",es_cso:a[1]==="cso",es_vizvasut:a[1]==="folyo"||a[1]==="vasut",comext:a[1]==="mod"})[id]})
+    .flatMap(([,v])=>Object.keys(v)).sort().pop()||"–";
+}
+function frissesseg(){
+  let h="<b>"+t("freq")+"</b>";
+  for(const [id,f] of Object.entries(FORR)){
+    if(!f[3].includes(S.region)||!(S.topic==="fog"||f[2].includes(S.topic))) continue;
+    const s=D&&D.forrasok.find(x=>x.id===id);
+    h+=`<div class="src"><b>${f[0]}</b> · ${t("publ")}: ${f[1][lang]}<br><small>${t("last")}: ${utolso(id)} · ${t("q")}: ${s&&s.lekerdezve?s.lekerdezve:t("never")}</small>`+
+       (s&&s.lekerdezve?` · <span class="${s.ok?"ok":"bad"}">${s.ok?t("ok"):t("bad")}</span>`:"")+"</div>";
+  }
+  el("fresh").innerHTML=h;
+}
+function vezerlok(){
+  const c=el("controls");c.innerHTML="";
+  if(S.topic==="fog") return;
+  const bar=()=>{const d=document.createElement("div");d.className="bar";c.appendChild(d);return d};
+  let b=bar();
+  for(const g of ["M","A"]) btn(b,t(g==="M"?"havi":"eves"),S.gyak===g,()=>{S.gyak=g;S.range=g==="M"?36:"all";S.from=S.to="";rajzol()});
+  b=bar();
+  const R=S.gyak==="M"?[[12,"y1"],[36,"y3"],[60,"y5"],["all","all"],["cust","cust"]]:[[36,"y3"],[60,"y5"],["all","all"],["cust","cust"]];
+  for(const [v,k] of R) btn(b,t(k),S.range===v,()=>{S.range=v;rajzol()});
+  if(S.range==="cust"){b=bar();for(const k of ["from","to"]){const i=document.createElement("input");i.type=S.gyak==="M"?"month":"number";i.value=S[k];i.min=1990;i.max=2100;i.onchange=()=>{S[k]=i.value;rajzol()};b.appendChild(i)}}
+  b=bar();
+  for(const p of (S.topic==="keszlet"?["crude","gasoline","diesel","kero"]:["crude","products"])){
+    const l=document.createElement("label");l.className="chk";l.innerHTML=`<input type="checkbox" ${S.off[p]?"":"checked"}> ${t(p)}`;
+    l.firstChild.onchange=e=>{S.off[p]=!e.target.checked;rajzol()};b.appendChild(l)}
+}
+function rajzol(){
+  document.documentElement.lang=["hu","en","de"][lang];
+  document.documentElement.style.fontSize=S.font+"%";
+  document.body.classList.toggle("desk",S.desk);
+  el("vp").content=S.desk?"width=1100":"width=device-width,initial-scale=1";
+  el("eyebrow").textContent=t("eyebrow");el("title").textContent=t("title");
+  el("latest").textContent=t("latest")+": "+(D&&D.futas?D.futas:t("never"));
+  const bars={langs:el("langs"),tools:el("tools"),regions:el("regions"),topics:el("topics")};Object.values(bars).forEach(b=>b.innerHTML="");
+  ["HU","EN","DE"].forEach((n,i)=>btn(bars.langs,n,i===lang,()=>{lang=i;mem("lang",n.toLowerCase());rajzol()}));
+  btn(bars.tools,"A−",false,()=>{S.font=Math.max(80,S.font-10);rajzol()});
+  btn(bars.tools,"A+",false,()=>{S.font=Math.min(160,S.font+10);rajzol()});
+  btn(bars.tools,S.zoom?t("zoomOn"):t("zoomOff"),S.zoom,()=>{S.zoom=!S.zoom;rajzol()});
+  btn(bars.tools,S.desk?t("mob"):t("desk"),false,()=>{S.desk=!S.desk;rajzol()});
+  for(const r of ["HU","EU"]) btn(bars.regions,t(r),S.region===r,()=>{S.region=r;S.off={};rajzol()});
+  for(const k of ["keszlet","cso","viz","fog"]) btn(bars.topics,t(k),S.topic===k,()=>{S.topic=k;S.off={};rajzol()});
+  frissesseg();vezerlok();
+  charts.forEach(c=>c.destroy());charts=[];
+  const P=el("panels");P.innerHTML="";
+  if(S.topic==="fog"){P.innerHTML=fogalmak();return}
+  const note=S.topic==="keszlet"?t(S.region==="HU"?"huNote":"euNote"):t("na")+": "+t(S.topic==="viz"?"naViz":S.region==="HU"?"naCsoHU":"naCsoEU");
+  P.insertAdjacentHTML("beforeend",`<div class="card muted" style="grid-column:1/-1">${note}</div>`);
+  for(const p of panelek()){
+    const card=document.createElement("div");card.className="card";P.appendChild(card);
+    const x=idok(p.s),ss=p.s.filter(s=>x.some(i=>s.data[i]!=null));
+    let h=`<h2>${p.title}</h2><div class="muted">${t("kt")}</div>`;
+    if(!ss.length){card.innerHTML=h+`<p>${t("nodata")}</p>`;continue}
+    h+="<div>"+ss.map(s=>{const k=x.filter(i=>s.data[i]!=null).pop();return `<div><span style="color:${s.color}">●</span> ${s.label}: <b>${nf(s.data[k])}</b> <span class="muted">(${k})</span></div>`}).join("")+"</div>";
+    card.innerHTML=h+'<div class="chartbox"><canvas></canvas></div>';
+    const m=jelzesek(p.p,x);
+    charts.push(new Chart(card.querySelector("canvas"),{data:{labels:x,datasets:ss.map(s=>({type:s.type,label:s.label,data:x.map(i=>s.data[i]??null),backgroundColor:s.color,borderColor:s.color,borderWidth:s.type==="line"?2:0,pointRadius:s.type==="line"&&x.length<25?3:0,stack:s.stack||s.label,order:s.type==="line"?0:1}))},
+      options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:"index",intersect:false},
+        scales:{x:{stacked:true,ticks:{maxRotation:0,autoSkipPadding:14}},y:{beginAtZero:true,title:{display:true,text:t("kt")}}},
+        plugins:{legend:{labels:{boxWidth:12}},sav:{m},zoom:{zoom:{wheel:{enabled:S.zoom},pinch:{enabled:S.zoom},mode:"x"},pan:{enabled:S.zoom,mode:"x"}}}},plugins:[savPlugin]}));
+    if(m.length) card.insertAdjacentHTML("beforeend",`<div class="info"><b>ⓘ</b> ${m.map(s=>(s.a===s.b?s.a:s.a+" – "+s.b)+": "+s.text).join("<br>ⓘ ")}</div>`);
+  }
+}
+function fogalmak(){
+  const F=[
+   ["crude",["finomítás előtti olaj","oil before refining","Öl vor der Raffination"]],
+   ["gasoline",["a benzines autók üzemanyaga","fuel of petrol cars","Kraftstoff für Benzinautos"]],
+   ["diesel",["közúti dízel","diesel for road vehicles","Diesel für Straßenfahrzeuge"]],
+   [["Egyéb gázolaj","Other gas oil","Sonstiges Gasöl"],["nem közúti, például tüzelőolaj; a grafikonokban nincs benne","non-road, e.g. heating oil; not in the charts","nicht für die Straße, z. B. Heizöl; nicht in den Diagrammen"]],
+   ["kero",["repülőgép-üzemanyag","aircraft fuel","Treibstoff für Flugzeuge"]],
+   ["products",["a finomítás eredményei (vezetéken, vízen, vasúton együtt)","refinery outputs (combined in transport data)","Raffinerieerzeugnisse (in Transportdaten zusammengefasst)"]],
+   ["strat",["válsághelyzetre tartott készlet","stock held for emergencies","Vorrat für Krisen"]],
+   ["comm",["összes mínusz stratégiai","total minus strategic","gesamt minus strategisch"]],
+   ["kt",["1000 tonna, valódi tömeg (nem olajegyenérték)","1000 tonnes, real mass (not oil equivalent)","1000 Tonnen, tatsächliche Masse (keine Öleinheiten)"]],
+   ["tranzit",["csak átmegy az országon","only passes through the country","durchquert nur das Land"]]];
+  const old=["Régi adatok: 1990–2011 között csak az összes készlet van meg, az Eurostattól. 2012–2013: összes az Eurostattól, stratégiai az MSZKSZ-től. 2014-től magyar adat. A csővezetékes, vízi és vasúti adatok Eurostat adatok, nem magyar etalon.",
+    "Old data: 1990–2011 only totals, from Eurostat. 2012–2013: total from Eurostat, strategic from MSZKSZ. Hungarian data from 2014. Pipeline, water and rail data are from Eurostat.",
+    "Alte Daten: 1990–2011 nur Gesamtbestände von Eurostat. 2012–2013: gesamt von Eurostat, strategisch von MSZKSZ. Ab 2014 ungarische Daten. Pipeline-, Schiffs- und Bahndaten stammen von Eurostat."][lang];
+  const A=[["MEKH","Magyar Energetikai és Közmű-szabályozási Hivatal","https://www.mekh.hu/eves-adatok"],
+    ["MSZKSZ","Magyar Szénhidrogén Készletező Szövetség","https://www.husa.hu/eves-beszamolo"],
+    ["Eurostat","Statistical Office of the European Union","https://ec.europa.eu/eurostat/databrowser/view/nrg_stk_oilm/default/table"],
+    ["Comext","Eurostat external trade database","https://ec.europa.eu/eurostat/comext/newxtweb/"],
+    ["EU","European Union / Európai Unió","https://european-union.europa.eu/"]];
+  return `<div class="card" style="grid-column:1/-1"><dl>${F.map(f=>`<dt>${Array.isArray(f[0])?f[0][lang]:t(f[0])}</dt><dd>${f[1][lang]}</dd>`).join("")}</dl><p>${old}</p>`+
+    A.map(a=>`<p><b>${a[0]}</b> – ${a[1]} · <a href="${a[2]}" target="_blank" rel="noopener">link</a></p>`).join("")+"</div>";
+}
+rajzol();
+fetch("adat.json",{cache:"no-store"}).then(r=>{if(!r.ok) throw 0;return r.json()}).then(j=>{D=j;rajzol()}).catch(()=>{el("panels").innerHTML='<div class="card">adat.json?</div>'});
+</script>
+</body>
+</html>
