@@ -1,41 +1,41 @@
 {
-  "futas": "2026-12-24 13:27",
+  "futas": "2026-12-24 16:26",
   "forrasok": [
     {
       "id": "mekh",
       "ok": true,
-      "lekerdezve": "2026-12-24 13:27",
-      "utolso_siker": "2026-12-24 13:27"
+      "lekerdezve": "2026-12-24 16:26",
+      "utolso_siker": "2026-12-24 16:26"
     },
     {
       "id": "mszksz",
       "ok": true,
-      "lekerdezve": "2026-12-24 13:27",
-      "utolso_siker": "2026-12-24 13:27"
+      "lekerdezve": "2026-12-24 16:26",
+      "utolso_siker": "2026-12-24 16:26"
     },
     {
       "id": "es_keszlet",
       "ok": true,
-      "lekerdezve": "2026-12-24 13:27",
-      "utolso_siker": "2026-12-24 13:27"
+      "lekerdezve": "2026-12-24 16:26",
+      "utolso_siker": "2026-12-24 16:26"
     },
     {
       "id": "es_cso",
       "ok": true,
-      "lekerdezve": "2026-12-24 13:27",
-      "utolso_siker": "2026-12-24 13:27"
+      "lekerdezve": "2026-12-24 16:26",
+      "utolso_siker": "2026-12-24 16:26"
     },
     {
       "id": "es_vizvasut",
       "ok": true,
-      "lekerdezve": "2026-12-24 13:27",
-      "utolso_siker": "2026-12-24 13:27"
+      "lekerdezve": "2026-12-24 16:26",
+      "utolso_siker": "2026-12-24 16:26"
     },
     {
       "id": "comext",
       "ok": true,
-      "lekerdezve": "2026-12-24 13:27",
-      "utolso_siker": "2026-12-24 13:27"
+      "lekerdezve": "2026-12-24 16:26",
+      "utolso_siker": "2026-12-24 16:26"
     }
   ],
   "sor": {
