@@ -1,41 +1,61 @@
 {
-  "futas": "2026-12-24 16:26",
+  "futas": "2026-12-24 17:13",
   "forrasok": [
     {
       "id": "mekh",
       "ok": true,
-      "lekerdezve": "2026-12-24 16:26",
-      "utolso_siker": "2026-12-24 16:26"
+      "lekerdezve": "2026-12-24 17:13",
+      "utolso_siker": "2026-12-24 17:13",
+      "modositva": {
+        "xlsx": "2026-12-16 14:19"
+      }
     },
     {
       "id": "mszksz",
       "ok": true,
-      "lekerdezve": "2026-12-24 16:26",
-      "utolso_siker": "2026-12-24 16:26"
+      "lekerdezve": "2026-12-24 17:13",
+      "utolso_siker": "2026-12-24 17:13",
+      "modositva": {
+        "oldal": "2026-12-17 11:54"
+      }
     },
     {
       "id": "es_keszlet",
       "ok": true,
-      "lekerdezve": "2026-12-24 16:26",
-      "utolso_siker": "2026-12-24 16:26"
+      "lekerdezve": "2026-12-24 17:13",
+      "utolso_siker": "2026-12-24 17:13",
+      "modositva": {
+        "nrg_stk_oilm": "2026-12-21 23:00",
+        "nrg_stk_oil": "2026-12-15 23:00"
+      }
     },
     {
       "id": "es_cso",
       "ok": true,
-      "lekerdezve": "2026-12-24 16:26",
-      "utolso_siker": "2026-12-24 16:26"
+      "lekerdezve": "2026-12-24 17:13",
+      "utolso_siker": "2026-12-24 17:13",
+      "modositva": {
+        "pipe_go_ttkm": "2026-12-11 23:00"
+      }
     },
     {
       "id": "es_vizvasut",
       "ok": true,
-      "lekerdezve": "2026-12-24 16:26",
-      "utolso_siker": "2026-12-24 16:26"
+      "lekerdezve": "2026-12-24 17:13",
+      "utolso_siker": "2026-12-24 17:13",
+      "modositva": {
+        "iww_go_atygo": "2026-12-19 11:00",
+        "rail_go_grpgood": "2026-10-28 23:00"
+      }
     },
     {
       "id": "comext",
       "ok": true,
-      "lekerdezve": "2026-12-24 16:26",
-      "utolso_siker": "2026-12-24 16:26"
+      "lekerdezve": "2026-12-24 17:13",
+      "utolso_siker": "2026-12-24 17:13",
+      "modositva": {
+        "DS-059334": "2026-12-16 11:00"
+      }
     }
   ],
   "sor": {

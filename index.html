@@ -1,7 +1,9 @@
-<!-- ver5 -->
+<!-- ver6 -->
 <!doctype html>
 <!--
-  FÁJLNÉV: index_ver5.html  (GitHubra feltöltés előtt a "_ver5" törlendő -> index.html)
+  FÁJLNÉV: index_ver6.html  (GitHubra feltöltés előtt a "_ver6" törlendő -> index.html)
+  ver6 (2026-12-24): a forrásoknál "a forrásnál módosítva" időpont; minden
+    adatsor külön sorban.
   ver5 (2026-12-24): a futtatás szövegéből kikerült a "naponta egyszer".
   ver4 (2026-12-24): új szöveg a futtatás gyakoriságáról.
   ver3 (2026-12-24): a kód tördelve (rövid sorok), működés változatlan.
@@ -188,6 +190,9 @@
       a {
         color: var(--teal);
       }
+          .egyben {
+        white-space: nowrap;
+      }
     </style>
   </head>
   <body>
@@ -228,6 +233,7 @@
         publ: ["közlés", "published", "Veröffentlichung"],
         last: ["legfrissebb adat", "latest data", "neueste Daten"],
         q: ["lekérdezve", "queried", "abgefragt"],
+        mod: ["a forrásnál módosítva", "modified at source", "bei der Quelle geändert"],
         ok: ["sikeres", "OK", "erfolgreich"],
         bad: [
           "nem sikerült, a korábbi adat látszik",
@@ -543,69 +549,53 @@
         },
       };
 
-      const FORR = {
-        mekh: [
-          "MEKH",
+      // Egy sor = egy adatsor. Mezők: forrás azonosító, adatsor kulcsa az
+      // adat.json "modositva" mezőjében, név, közlés, lapok, térségek, és
+      // hogy a "legfrissebb adat" melyik sorokból jön (a = kulcs darabjai).
+      const HAVONTA = ["havonta", "monthly", "monatlich"];
+      const EVENTE = ["évente", "yearly", "jährlich"];
+      const FORR = [
+        ["mekh", "xlsx", "MEKH",
           ["évente és havonta", "yearly and monthly", "jährlich und monatlich"],
-          ["keszlet"],
-          ["HU"],
-        ],
-        mszksz: ["MSZKSZ", ["havonta", "monthly", "monatlich"], ["keszlet"], ["HU"]],
-        es_keszlet: ["Eurostat", ["havonta", "monthly", "monatlich"], ["keszlet"], ["HU", "EU"]],
-        es_cso: ["Eurostat (pipe_go_ttkm)", ["évente", "yearly", "jährlich"], ["cso"], ["HU"]],
-        es_vizvasut: [
-          "Eurostat (iww, rail)",
-          ["évente", "yearly", "jährlich"],
-          ["viz"],
-          ["HU", "EU"],
-        ],
-        comext: [
-          "Eurostat Comext",
-          ["havonta", "monthly", "monatlich"],
-          ["cso", "viz"],
-          ["HU", "EU"],
-        ],
-      };
-      function utolso(id) {
+          ["keszlet"], ["HU"], (a) => a[2] === "total"],
+        ["mszksz", "oldal", "MSZKSZ", HAVONTA,
+          ["keszlet"], ["HU"], (a) => a[2] === "strat" && a[4] === "M"],
+        ["es_keszlet", "nrg_stk_oilm", "Eurostat (nrg_stk_oilm)", HAVONTA,
+          ["keszlet"], ["HU", "EU"], (a) => a[2] === "total_es"],
+        ["es_keszlet", "nrg_stk_oil", "Eurostat (nrg_stk_oil, 1990–2013)", EVENTE,
+          ["keszlet"], ["HU"], (a) => a[2] === "total_hist"],
+        ["es_cso", "pipe_go_ttkm", "Eurostat (pipe_go_ttkm)", EVENTE,
+          ["cso"], ["HU"], (a) => a[1] === "cso"],
+        ["es_vizvasut", "iww_go_atygo", "Eurostat (iww_go_atygo)", EVENTE,
+          ["viz"], ["HU", "EU"], (a) => a[1] === "folyo"],
+        ["es_vizvasut", "rail_go_grpgood", "Eurostat (rail_go_grpgood)", EVENTE,
+          ["viz"], ["HU"], (a) => a[1] === "vasut"],
+        ["comext", "DS-059334", "Eurostat Comext (DS-059334)", HAVONTA,
+          ["cso", "viz"], ["HU", "EU"], (a) => a[1] === "mod"],
+      ];
+      function utolso(match) {
         if (!D) return "–";
-        const m = {
-          mekh: ["MEKH"],
-          mszksz: ["MSZKSZ"],
-          es_keszlet: ["Eurostat nrg"],
-          es_cso: ["pipe"],
-          es_vizvasut: ["iww", "rail"],
-          comext: ["Comext"],
-        }[id];
         return (
-          (D.utolso && D.utolso[S.region + "|" + id]) ||
           Object.entries(D.sor)
             .filter(([k]) => {
               const a = k.split("|");
-              return (
-                a[0] === S.region &&
-                {
-                  mekh: a[2] === "total",
-                  mszksz: a[2] === "strat" && a[4] === "M",
-                  es_keszlet: a[2] === "total_es",
-                  es_cso: a[1] === "cso",
-                  es_vizvasut: a[1] === "folyo" || a[1] === "vasut",
-                  comext: a[1] === "mod",
-                }[id]
-              );
+              return a[0] === S.region && match(a);
             })
             .flatMap(([, v]) => Object.keys(v))
             .sort()
-            .pop() ||
-          "–"
+            .pop() || "–"
         );
       }
       function frissesseg() {
         let h = "<b>" + t("freq") + "</b>";
-        for (const [id, f] of Object.entries(FORR)) {
-          if (!f[3].includes(S.region) || !(S.topic === "fog" || f[2].includes(S.topic))) continue;
+        for (const [id, set, name, publ, topics, regions, match] of FORR) {
+          if (!regions.includes(S.region) || !(S.topic === "fog" || topics.includes(S.topic))) continue;
           const s = D && D.forrasok.find((x) => x.id === id);
+          const mod = s && s.modositva && s.modositva[set];
           h +=
-            `<div class="src"><b>${f[0]}</b> · ${t("publ")}: ${f[1][lang]}<br><small>${t("last")}: ${utolso(id)} · ${t("q")}: ${s && s.lekerdezve ? s.lekerdezve : t("never")}</small>` +
+            `<div class="src"><b>${name}</b> · ${t("publ")}: ${publ[lang]}<br><small>${t("last")}: ${utolso(match)}` +
+            (mod ? ` · ${t("mod")}: <span class="egyben">${mod}</span>` : "") +
+            ` · ${t("q")}: <span class="egyben">${s && s.lekerdezve ? s.lekerdezve : t("never")}</span></small>` +
             (s && s.lekerdezve
               ? ` · <span class="${s.ok ? "ok" : "bad"}">${s.ok ? t("ok") : t("bad")}</span>`
               : "") +
