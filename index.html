@@ -1,7 +1,9 @@
-<!-- ver6 -->
+<!-- ver7 -->
 <!doctype html>
 <!--
-  FÁJLNÉV: index_ver6.html  (GitHubra feltöltés előtt a "_ver6" törlendő -> index.html)
+  FÁJLNÉV: index_ver7.html  (GitHubra feltöltés előtt a "_ver7" törlendő -> index.html)
+  ver7 (2026-12-24): a táblakódok helyett érthető nevek; a kódok a "Fogalmak
+    és források" lapon vannak.
   ver6 (2026-12-24): a forrásoknál "a forrásnál módosítva" időpont; minden
     adatsor külön sorban.
   ver5 (2026-12-24): a futtatás szövegéből kikerült a "naponta egyszer".
@@ -560,17 +562,17 @@
           ["keszlet"], ["HU"], (a) => a[2] === "total"],
         ["mszksz", "oldal", "MSZKSZ", HAVONTA,
           ["keszlet"], ["HU"], (a) => a[2] === "strat" && a[4] === "M"],
-        ["es_keszlet", "nrg_stk_oilm", "Eurostat (nrg_stk_oilm)", HAVONTA,
+        ["es_keszlet", "nrg_stk_oilm", ["Eurostat: havi készletek", "Eurostat: monthly stocks", "Eurostat: monatliche Bestände"], HAVONTA,
           ["keszlet"], ["HU", "EU"], (a) => a[2] === "total_es"],
-        ["es_keszlet", "nrg_stk_oil", "Eurostat (nrg_stk_oil, 1990–2013)", EVENTE,
+        ["es_keszlet", "nrg_stk_oil", ["Eurostat: régi éves készletek (1990–2013)", "Eurostat: older yearly stocks (1990–2013)", "Eurostat: ältere Jahresbestände (1990–2013)"], EVENTE,
           ["keszlet"], ["HU"], (a) => a[2] === "total_hist"],
-        ["es_cso", "pipe_go_ttkm", "Eurostat (pipe_go_ttkm)", EVENTE,
+        ["es_cso", "pipe_go_ttkm", ["Eurostat: csővezetékes szállítás", "Eurostat: pipeline transport", "Eurostat: Transport per Pipeline"], EVENTE,
           ["cso"], ["HU"], (a) => a[1] === "cso"],
-        ["es_vizvasut", "iww_go_atygo", "Eurostat (iww_go_atygo)", EVENTE,
+        ["es_vizvasut", "iww_go_atygo", ["Eurostat: folyami szállítás", "Eurostat: river transport", "Eurostat: Transport auf Flüssen"], EVENTE,
           ["viz"], ["HU", "EU"], (a) => a[1] === "folyo"],
-        ["es_vizvasut", "rail_go_grpgood", "Eurostat (rail_go_grpgood)", EVENTE,
+        ["es_vizvasut", "rail_go_grpgood", ["Eurostat: vasúti szállítás", "Eurostat: rail transport", "Eurostat: Transport per Bahn"], EVENTE,
           ["viz"], ["HU"], (a) => a[1] === "vasut"],
-        ["comext", "DS-059334", "Eurostat Comext (DS-059334)", HAVONTA,
+        ["comext", "DS-059334", ["Eurostat: EU-n kívüli behozatal", "Eurostat: imports from outside the EU", "Eurostat: Einfuhren von außerhalb der EU"], HAVONTA,
           ["cso", "viz"], ["HU", "EU"], (a) => a[1] === "mod"],
       ];
       function utolso(match) {
@@ -593,7 +595,7 @@
           const s = D && D.forrasok.find((x) => x.id === id);
           const mod = s && s.modositva && s.modositva[set];
           h +=
-            `<div class="src"><b>${name}</b> · ${t("publ")}: ${publ[lang]}<br><small>${t("last")}: ${utolso(match)}` +
+            `<div class="src"><b>${Array.isArray(name) ? name[lang] : name}</b> · ${t("publ")}: ${publ[lang]}<br><small>${t("last")}: ${utolso(match)}` +
             (mod ? ` · ${t("mod")}: <span class="egyben">${mod}</span>` : "") +
             ` · ${t("q")}: <span class="egyben">${s && s.lekerdezve ? s.lekerdezve : t("never")}</span></small>` +
             (s && s.lekerdezve
@@ -891,6 +893,17 @@
             (a) =>
               `<p><b>${a[0]}</b> – ${a[1]} · <a href="${a[2]}" target="_blank" rel="noopener">link</a></p>`,
           ).join("") +
+          `<p><b>${["Az Eurostat táblázatainak kódjai", "Codes of the Eurostat tables", "Codes der Eurostat-Tabellen"][lang]}</b></p>` +
+          FORR.filter((f) => f[1].includes("_") || f[1].startsWith("DS-"))
+            .map(
+              ([, code, name]) =>
+                `<p>${name[lang]}<br><code>${code}</code> · <a href="${
+                  code.startsWith("DS-")
+                    ? "https://ec.europa.eu/eurostat/comext/newxtweb/"
+                    : "https://ec.europa.eu/eurostat/databrowser/view/" + code + "/default/table"
+                }" target="_blank" rel="noopener">link</a></p>`,
+            )
+            .join("") +
           "</div>"
         );
       }
