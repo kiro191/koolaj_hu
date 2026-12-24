@@ -1,0 +1,7 @@
+# .assetsignore - ami NEM kerul ki a weblapra (a Cloudflare kihagyja)
+.git
+.assetsignore
+wrangler.jsonc
+.wrangler
+node_modules
+README.md

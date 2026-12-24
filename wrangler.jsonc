@@ -1,0 +1,9 @@
+// wrangler.jsonc - a Cloudflare beállítása (koolaj_hu repó)
+// Mit csinál: a repó gyökeréből egyszerű (statikus) weblapot tesz ki "koolaj-hu" néven.
+// A "name" legyen azonos a Cloudflare-ben megadott projektnévvel.
+// A kihagyandó fájlokat a .assetsignore sorolja fel.
+{
+  "name": "koolaj-hu",
+  "compatibility_date": "2026-12-22",
+  "assets": { "directory": "./" }
+}
